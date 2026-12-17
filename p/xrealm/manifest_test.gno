@@ -55,6 +55,27 @@ func TestManifestSealIgnoresOrder(t *testing.T) {
 	}
 }
 
+func TestManifestCanonicalIsInjective(t *testing.T) {
+	first := Manifest{
+		Realm:   "gno.land/r/test/a",
+		Version: Version{1, 0, 0},
+		Provides: []Capability{
+			{Name: "x", Mode: ModeRead},
+			{Name: "y", Mode: ModeRead},
+		},
+	}.Seal()
+	second := Manifest{
+		Realm:   "gno.land/r/test/a",
+		Version: Version{1, 0, 0},
+		Provides: []Capability{
+			{Name: "x:read|y", Mode: ModeRead},
+		},
+	}.Seal()
+	if first.Hash == second.Hash {
+		t.Fatal("manifest canonical collision: separator in capability name")
+	}
+}
+
 func TestManifestRejectsInvalid(t *testing.T) {
 	cases := []Manifest{
 		{Realm: "gno.land/p/test/a", Version: Version{1, 0, 0}},
@@ -67,6 +88,12 @@ func TestManifestRejectsInvalid(t *testing.T) {
 		{Realm: "gno.land/r/test/a", Version: Version{1, 0, 0}, Requires: []Requirement{
 			{Name: "beta", Mode: ModeRead, MinVersion: Version{0, 0, 0}},
 		}},
+		{Realm: "gno.land/r/test/a", Version: Version{1, 0, 0}, Provides: []Capability{{Name: "bad name", Mode: ModeRead}}},
+		{Realm: "gno.land/r/test/a", Version: Version{1, 0, 0}, Provides: []Capability{{Name: "bad|name", Mode: ModeRead}}},
+		{Realm: "gno.land/r/test/A", Version: Version{1, 0, 0}, Provides: []Capability{{Name: "ok", Mode: ModeRead}}},
+		{Realm: "gno.land/r/test/a b", Version: Version{1, 0, 0}, Provides: []Capability{{Name: "ok", Mode: ModeRead}}},
+		{Realm: "gno.land/r/test/a", Version: Version{1, 0, 0}, Provides: []Capability{{Name: "ok", Mode: Mode(99)}}},
+		{Realm: "gno.land/r/test/a", Version: Version{-1, 0, 0}, Provides: []Capability{{Name: "ok", Mode: ModeRead}}},
 	}
 	for _, manifest := range cases {
 		if outcome := manifest.Validate(); outcome.IsOK() {

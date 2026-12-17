@@ -24,6 +24,7 @@ type contract struct {
 
 type report struct {
 	violations []string
+	packages   int
 }
 
 func main() {
@@ -34,6 +35,9 @@ func main() {
 	rep := &report{}
 	contracts := loadContracts(filepath.Join(root, "contracts.json"))
 	walk(root, rep, contracts)
+	if rep.packages == 0 {
+		rep.violations = append(rep.violations, "no packages checked")
+	}
 	if len(rep.violations) == 0 {
 		fmt.Println("xrealm-lint: ok")
 		return
@@ -62,8 +66,11 @@ func loadContracts(path string) map[string]contract {
 }
 
 func walk(root string, rep *report, contracts map[string]contract) {
-	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || !info.IsDir() {
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
 			return nil
 		}
 		if strings.HasPrefix(info.Name(), ".") && path != root {
@@ -75,6 +82,9 @@ func walk(root string, rep *report, contracts map[string]contract) {
 		checkPackage(path, rep, contracts)
 		return nil
 	})
+	if err != nil {
+		rep.violations = append(rep.violations, "walk failed: "+err.Error())
+	}
 }
 
 func checkPackage(dir string, rep *report, contracts map[string]contract) {
@@ -82,6 +92,7 @@ func checkPackage(dir string, rep *report, contracts map[string]contract) {
 	if !ok {
 		return
 	}
+	rep.packages = rep.packages + 1
 	files := gnoFiles(dir)
 	if len(files) == 0 {
 		return
@@ -129,7 +140,8 @@ func readModule(path string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	for _, line := range strings.Split(string(body), "\n") {
+	text := strings.TrimPrefix(string(body), "\ufeff")
+	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "module") {
 			parts := strings.Split(line, "\"")

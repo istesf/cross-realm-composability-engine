@@ -64,3 +64,11 @@ func TestSnapshotRejectsDuplicateKeys(t *testing.T) {
 		t.Fatal("duplicate metric accepted")
 	}
 }
+
+func TestVerifyRejectsEmptyProof(t *testing.T) {
+	before := snapshotOf(Version{1, 0, 0}, []Metric{})
+	after := snapshotOf(Version{1, 0, 0}, []Metric{})
+	if outcome := Verify(before, after, nil); outcome.IsOK() {
+		t.Fatal("empty snapshots accepted as proof")
+	}
+}

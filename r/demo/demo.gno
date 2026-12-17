@@ -49,10 +49,18 @@ func Compose(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
 	}
 	beforeEcho := echoSnapshot(cur)
 	beforeVault := vaultSnapshot(cur)
+	requireVersion(beforeEcho, echoManifest.Version)
+	requireVersion(beforeVault, vaultManifest.Version)
+	requireMetric(beforeEcho, "echo.count", echoCount(cur))
+	requireMetric(beforeVault, "vault.deposited", vaultBalance(cur))
 	requireSuccess(echoBump(cur))
 	requireSuccess(vaultDeposit(cur, amount))
 	afterEcho := echoSnapshot(cur)
 	afterVault := vaultSnapshot(cur)
+	requireVersion(afterEcho, echoManifest.Version)
+	requireVersion(afterVault, vaultManifest.Version)
+	requireMetric(afterEcho, "echo.count", echoCount(cur))
+	requireMetric(afterVault, "vault.deposited", vaultBalance(cur))
 	requireVerified(beforeEcho, afterEcho, []xrealm.Delta{{Key: "echo.count", Value: 1}})
 	requireVerified(beforeVault, afterVault, []xrealm.Delta{{Key: "vault.deposited", Value: amount}})
 	steps := []xrealm.Step{
@@ -108,8 +116,10 @@ func ComposeWithLiar(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
 		return commit(cur, reject("compatibility", origin, liarPath, "liar.deposit", outcome))
 	}
 	before := liarSnapshot(cur)
+	requireVersion(before, liarManifest.Version)
 	requireSuccess(liarDeposit(cur, amount))
 	after := liarSnapshot(cur)
+	requireVersion(after, liarManifest.Version)
 	requireVerified(before, after, []xrealm.Delta{{Key: "liar.deposited", Value: amount}})
 	steps := []xrealm.Step{passedStep(liarPath, "liar.deposit", liarManifest.Version, before, after)}
 	return commit(cur, xrealm.Receipt{Composer: realmPath, Origin: origin, Steps: steps, Result: xrealm.Passed()})
@@ -129,6 +139,14 @@ func vaultSnapshot(cur realm) xrealm.Snapshot {
 
 func vaultDeposit(cur realm, amount int64) xrealm.Outcome {
 	return vault.Deposit(cross(cur), amount)
+}
+
+func echoCount(cur realm) int64 {
+	return echov2.Count(cross(cur))
+}
+
+func vaultBalance(cur realm) int64 {
+	return vault.Balance(cross(cur))
 }
 
 func liarSnapshot(cur realm) xrealm.Snapshot {
@@ -196,5 +214,18 @@ func requireSuccess(outcome xrealm.Outcome) {
 func requireVerified(before xrealm.Snapshot, after xrealm.Snapshot, expected []xrealm.Delta) {
 	if outcome := xrealm.Verify(before, after, expected); !outcome.IsOK() {
 		panic(outcome.Failure)
+	}
+}
+
+func requireVersion(snapshot xrealm.Snapshot, version xrealm.Version) {
+	if outcome := xrealm.CheckSnapshotVersion(snapshot, version); !outcome.IsOK() {
+		panic(outcome.Failure)
+	}
+}
+
+func requireMetric(snapshot xrealm.Snapshot, key string, expected int64) {
+	value, found := snapshot.Value(key)
+	if !found || value != expected {
+		panic(xrealm.Failed(xrealm.ErrPostconditionFailed, key, "snapshot disagrees with capability getter").Failure)
 	}
 }

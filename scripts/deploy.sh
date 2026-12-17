@@ -13,6 +13,10 @@ if [[ -z "${GNOKEY_PASS:-}" ]]; then
 	exit 1
 fi
 
+if [[ "${SKIP_CHECKS:-}" != "1" ]]; then
+	"$(dirname "$0")/check.sh"
+fi
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
@@ -26,7 +30,7 @@ stage() {
 	local target="${WORK}/${name}"
 	mkdir -p "${target}"
 	cp "${source}"/*.gno "${source}/gnomod.toml" "${target}/"
-	rm -f "${target}"/*_test.gno
+	rm -f "${target}"/*_test.gno "${target}"/*_filetest.gno
 	printf '%s' "${target}"
 }
 
@@ -37,7 +41,16 @@ deploy() {
 	name="$(basename "${path}")"
 	local staged
 	staged="$(stage "${source}" "${name}")"
+	module="$(tr -d '\357\273\277' < "${staged}/gnomod.toml" | sed -n 's/^module *= *"\(.*\)"/\1/p')"
+	if [[ "${module}" != "${path}" ]]; then
+		echo "module mismatch: ${staged}/gnomod.toml says '${module}', expected '${path}'" >&2
+		exit 1
+	fi
 	echo "deploying ${path}"
+	if [[ "${DRY_RUN:-}" == "1" ]]; then
+		echo "dry run: staged ${staged}"
+		return
+	fi
 	send addpkg \
 		-pkgpath "${path}" \
 		-pkgdir "${staged}" \
@@ -54,6 +67,10 @@ call() {
 	local function="$2"
 	shift 2
 	echo "calling ${function} on ${path}"
+	if [[ "${DRY_RUN:-}" == "1" ]]; then
+		echo "dry run: skipped call"
+		return
+	fi
 	send call \
 		-pkgpath "${path}" \
 		-func "${function}" \
@@ -66,6 +83,20 @@ call() {
 		"$@"
 }
 
+wait_package() {
+	local path="$1"
+	local attempt
+	for attempt in $(seq 1 30); do
+		if gnokey query vm/qfile -data "${path}" -remote "${RPC}" >/dev/null 2>&1; then
+			echo "enabled ${path}"
+			return 0
+		fi
+		sleep 2
+	done
+	echo "package not enabled after 60s: ${path}" >&2
+	return 1
+}
+
 deploy ./p/xrealm "gno.land/p/${NS}/xrealm"
 deploy ./r/registry "gno.land/r/${NS}/registry"
 deploy ./r/echo "gno.land/r/${NS}/echo"
@@ -73,6 +104,16 @@ deploy ./r/echov2 "gno.land/r/${NS}/echov2"
 deploy ./r/vault "gno.land/r/${NS}/vault"
 deploy ./r/liar "gno.land/r/${NS}/liar"
 deploy ./r/demo "gno.land/r/${NS}/demo"
+
+if [[ "${DRY_RUN:-}" != "1" ]]; then
+	wait_package "gno.land/p/${NS}/xrealm"
+	wait_package "gno.land/r/${NS}/registry"
+	wait_package "gno.land/r/${NS}/echo"
+	wait_package "gno.land/r/${NS}/echov2"
+	wait_package "gno.land/r/${NS}/vault"
+	wait_package "gno.land/r/${NS}/liar"
+	wait_package "gno.land/r/${NS}/demo"
+fi
 
 call "gno.land/r/${NS}/echo" Publish
 call "gno.land/r/${NS}/echov2" Publish

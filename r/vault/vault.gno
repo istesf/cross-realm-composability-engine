@@ -37,6 +37,10 @@ func Deposit(cur realm, amount int64) xrealm.Outcome {
 	return xrealm.Passed()
 }
 
+func Balance(cur realm) int64 {
+	return deposited
+}
+
 func Snapshot(cur realm) xrealm.Snapshot {
 	return xrealm.Snapshot{
 		Version: Manifest().Version,

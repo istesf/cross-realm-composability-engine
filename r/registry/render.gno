@@ -9,7 +9,7 @@ import (
 
 func Render(path string) string {
 	if path != "" {
-		return renderReceipt(path)
+		return renderReceipt(displayText(path))
 	}
 	lines := []string{
 		"# Cross-Realm Registry",
@@ -31,8 +31,10 @@ func Render(path string) string {
 		"| Receipt | Composer | Result | Steps |",
 		"| --- | --- | --- | --- |",
 	)
-	for index := len(receipts) - 1; index >= 0; index-- {
+	visible := 0
+	for index := len(receipts) - 1; index >= 0 && visible < renderReceipts; index-- {
 		lines = append(lines, receiptRow(receipts[index]))
+		visible = visible + 1
 	}
 	return strings.Join(lines, "\n")
 }
@@ -50,13 +52,13 @@ func renderReceipt(prefix string) string {
 		lines := []string{
 			"# Composition Receipt",
 			"",
-			"- ID: `" + string(receipt.ID) + "`",
-			"- Composer: `" + string(receipt.Composer) + "`",
-			"- Origin: `" + receipt.Origin + "`",
+			"- ID: `" + displayText(string(receipt.ID)) + "`",
+			"- Composer: `" + displayText(string(receipt.Composer)) + "`",
+			"- Origin: `" + displayText(receipt.Origin) + "`",
 			"- Result: **" + receipt.Result.Status.String() + "**",
 		}
 		if receipt.Result.Failure != nil {
-			lines = append(lines, "- Failure: `"+receipt.Result.Failure.Code.String()+"` "+receipt.Result.Failure.Subject+" — "+receipt.Result.Failure.Detail)
+			lines = append(lines, "- Failure: `"+receipt.Result.Failure.Code.String()+"` "+displayText(receipt.Result.Failure.Subject)+" — "+displayText(receipt.Result.Failure.Detail))
 		}
 		lines = append(lines,
 			"",
@@ -70,23 +72,23 @@ func renderReceipt(prefix string) string {
 		}
 		return strings.Join(lines, "\n")
 	}
-	return "# Composition Receipt\n\nNot found: `" + prefix + "`"
+	return "# Composition Receipt\n\nNot found"
 }
 
 func providerRow(manifest xrealm.Manifest) string {
-	return "| `" + string(manifest.Realm) + "` | " + manifest.Version.String() + " | " + stateText(manifest) + " | " + capabilityText(manifest.Provides) + " | " + requirementText(manifest.Requires) + " |"
+	return "| `" + displayText(string(manifest.Realm)) + "` | " + manifest.Version.String() + " | " + stateText(manifest) + " | " + capabilityText(manifest.Provides) + " | " + requirementText(manifest.Requires) + " |"
 }
 
 func receiptRow(receipt xrealm.Receipt) string {
-	short := string(receipt.ID)
+	short := displayText(string(receipt.ID))
 	if len(short) > 12 {
 		short = short[:12]
 	}
-	return "| [`" + short + "`](:" + short + ") | `" + string(receipt.Composer) + "` | " + receipt.Result.Status.String() + " | " + strconv.Itoa(len(receipt.Steps)) + " |"
+	return "| [`" + short + "`](:" + short + ") | `" + displayText(string(receipt.Composer)) + "` | " + receipt.Result.Status.String() + " | " + strconv.Itoa(len(receipt.Steps)) + " |"
 }
 
 func stepRow(step xrealm.Step) string {
-	return "| `" + string(step.Provider) + "` | `" + string(step.Capability) + "` | " + step.Version.String() + " | " + step.Status.String() + " | " + step.Failure.String() + " |"
+	return "| `" + displayText(string(step.Provider)) + "` | `" + displayText(string(step.Capability)) + "` | " + step.Version.String() + " | " + step.Status.String() + " | " + step.Failure.String() + " |"
 }
 
 func stateText(manifest xrealm.Manifest) string {
@@ -99,7 +101,7 @@ func stateText(manifest xrealm.Manifest) string {
 func capabilityText(capabilities []xrealm.Capability) string {
 	parts := []string{}
 	for _, capability := range capabilities {
-		parts = append(parts, "`"+string(capability.Name)+"` ("+capability.Mode.String()+")")
+		parts = append(parts, "`"+displayText(string(capability.Name))+"` ("+capability.Mode.String()+")")
 	}
 	return strings.Join(parts, ", ")
 }
@@ -107,7 +109,26 @@ func capabilityText(capabilities []xrealm.Capability) string {
 func requirementText(requirements []xrealm.Requirement) string {
 	parts := []string{}
 	for _, requirement := range requirements {
-		parts = append(parts, "`"+string(requirement.Name)+"` ≥ "+requirement.MinVersion.String())
+		parts = append(parts, "`"+displayText(string(requirement.Name))+"` ≥ "+requirement.MinVersion.String())
 	}
 	return strings.Join(parts, ", ")
+}
+
+func displayText(value string) string {
+	parts := []string{}
+	for _, character := range value {
+		allowed := character >= 'a' && character <= 'z'
+		allowed = allowed || character >= 'A' && character <= 'Z'
+		allowed = allowed || character >= '0' && character <= '9'
+		switch character {
+		case '.', '_', '-', '/', ':', '#', '@', '{', '}':
+			allowed = true
+		}
+		if allowed {
+			parts = append(parts, string(character))
+			continue
+		}
+		parts = append(parts, "_")
+	}
+	return strings.Join(parts, "")
 }

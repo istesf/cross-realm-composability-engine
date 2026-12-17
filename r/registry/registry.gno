@@ -2,6 +2,14 @@ package registry
 
 import "gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm"
 
+const maxManifests = 256
+
+const maxRealmVersions = 16
+
+const maxReceipts = 256
+
+const renderReceipts = 50
+
 var manifests []xrealm.Manifest
 
 var receipts []xrealm.Receipt
@@ -36,6 +44,12 @@ func Register(cur realm, manifest xrealm.Manifest) xrealm.Outcome {
 			return xrealm.Passed()
 		}
 		return xrealm.Failed(xrealm.ErrDuplicateVersion, string(sealed.Realm), sealed.Version.String())
+	}
+	if len(manifests) >= maxManifests {
+		return xrealm.Failed(xrealm.ErrManifestInvalid, string(manifest.Realm), "registry manifest limit reached")
+	}
+	if realmVersionCount(manifest.Realm) >= maxRealmVersions {
+		return xrealm.Failed(xrealm.ErrManifestInvalid, string(manifest.Realm), "realm version limit reached")
 	}
 	manifests = append(manifests, sealed.Clone())
 	return xrealm.Passed()
@@ -106,6 +120,9 @@ func AppendReceipt(cur realm, receipt xrealm.Receipt) xrealm.Outcome {
 			return xrealm.Passed()
 		}
 	}
+	if len(receipts) >= maxReceipts {
+		receipts = receipts[len(receipts)-maxReceipts+1:]
+	}
 	receipts = append(receipts, receipt.Clone())
 	return xrealm.Passed()
 }
@@ -119,8 +136,17 @@ func findVersion(realmPath xrealm.RealmPath, version xrealm.Version) (xrealm.Man
 	return xrealm.Manifest{}, false
 }
 
-func hasRealm(realmPath xrealm.RealmPath) bool {
+func realmVersionCount(realmPath xrealm.RealmPath) int {
+	count := 0
 	for _, manifest := range manifests {
+		if manifest.Realm == realmPath {
+			count = count + 1
+		}
+	}
+	return count
+}
+
+func hasRealm(realmPath xrealm.RealmPath) bool {	for _, manifest := range manifests {
 		if manifest.Realm == realmPath {
 			return true
 		}

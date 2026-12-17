@@ -1,4 +1,4 @@
-﻿// PKGPATH: gno.land/r/test/provider
+// PKGPATH: gno.land/r/test/provider
 package provider_test
 
 import (

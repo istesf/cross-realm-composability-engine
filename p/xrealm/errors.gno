@@ -69,7 +69,7 @@ type Failure struct {
 type Status int
 
 const (
-	StatusPassed Status = iota
+	StatusPassed Status = iota + 1
 	StatusFailed
 )
 

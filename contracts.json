@@ -5,19 +5,19 @@
   },
   {
     "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echo",
-    "crossing": ["Bump", "Publish", "Snapshot"]
+    "crossing": ["Bump", "Count", "Publish", "Snapshot"]
   },
   {
     "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2",
-    "crossing": ["Bump", "Publish", "Snapshot"]
+    "crossing": ["Bump", "Count", "Publish", "Snapshot"]
   },
   {
     "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault",
-    "crossing": ["Deposit", "Publish", "Snapshot"]
+    "crossing": ["Balance", "Deposit", "Publish", "Snapshot"]
   },
   {
     "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar",
-    "crossing": ["Deposit", "Publish", "Snapshot"]
+    "crossing": ["Balance", "Deposit", "Publish", "Snapshot"]
   },
   {
     "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo",

@@ -37,17 +37,27 @@ supports only address-based namespaces; named namespaces are not deployed yet).
 
 - Registration is self-authenticated: `Register` compares `cur.Previous().PkgPath()` with the manifest
   realm. A realm cannot publish a manifest for another realm. Tested in `r/tests/forgery_filetest.gno`.
-- Manifests are immutable and append-only. A new version is a new record; `Deprecate` only moves a
-  version forward, there is no delete and no overwrite.
+- Manifests are immutable and append-only, with hard caps: 256 manifests total, 16 versions per realm,
+  256 stored receipts, and the registry renders the latest 50. A new version is a new record;
+  `Deprecate` only moves a version forward, there is no delete and no overwrite.
 - Registration is idempotent by manifest hash; the same version with different content is rejected as
-  `duplicate-version`.
+  `duplicate-version`. Canonical hashes escape `%`, `|` and `:` so fields cannot collide.
+- Receipt IDs seal the whole visible record, including failure subject and detail, not just the code.
 - Expected failures are values and do not revert state. Therefore the composer treats a failure after
   the first mutation as an invariant breach and panics, which aborts the whole transaction.
 - A panic that crosses a realm boundary aborts the transaction; `defer/recover` cannot catch it.
   `revive` is used only in filetests. This is why the engine prevents errors before crossing instead of
   pretending to catch them on chain.
-- The vault enforces its own preconditions (`amount > 0`, single deposit limit), so the composer's
-  preflight is not the only line of defense.
+- The composer verifies two channels: the provider's `Snapshot` and its capability getter
+  (`Count`/`Balance`), and requires both to agree with the registered manifest version. A provider that
+  lies consistently across both channels is still possible: on-chain code cannot prove a foreign
+  realm's writes, only constrain and cross-check its declarations. The README and receipts say
+  "declared and cross-checked", not "cryptographically proven".
+- `Snapshot` is a crossing call, so the VM cannot enforce read-only: a provider can mutate its own
+  state inside it. The demo treats snapshots as declarations, and `Verify` fails closed when the
+  before/after version or the delta does not match.
+- The vault is a demo provider: it tracks a metric, not a bank balance, and does not accept payments.
+  It enforces `amount > 0` and a single-deposit limit.
 
 ## Composition scenarios
 

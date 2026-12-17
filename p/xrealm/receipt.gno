@@ -9,6 +9,15 @@ func (receipt Receipt) Validate() Outcome {
 	if receipt.Origin == "" {
 		return Failed(ErrReceiptInvalid, "origin", "origin must not be empty")
 	}
+	if receipt.Result.Status != StatusPassed && receipt.Result.Status != StatusFailed {
+		return Failed(ErrReceiptInvalid, "result", "result status must be passed or failed")
+	}
+	if receipt.Result.Status == StatusFailed && receipt.Result.Failure == nil {
+		return Failed(ErrReceiptInvalid, "result", "failed receipt requires a failure")
+	}
+	if receipt.Result.Status == StatusPassed && receipt.Result.Failure != nil {
+		return Failed(ErrReceiptInvalid, "result", "passed receipt can not carry a failure")
+	}
 	if len(receipt.Steps) == 0 {
 		return Failed(ErrReceiptInvalid, "steps", "receipt must describe at least one step")
 	}
@@ -41,10 +50,10 @@ func (receipt Receipt) Clone() Receipt {
 
 func (receipt Receipt) canonical() string {
 	builder := []string{
-		string(receipt.Composer),
-		receipt.Origin,
+		encodeField(string(receipt.Composer)),
+		encodeField(receipt.Origin),
 		receipt.Result.Status.String(),
-		failureCodeText(receipt.Result.Failure),
+		failureText(receipt.Result.Failure),
 	}
 	for _, step := range receipt.Steps {
 		builder = append(builder, step.canonical())
@@ -54,14 +63,14 @@ func (receipt Receipt) canonical() string {
 
 func (step Step) canonical() string {
 	return strings.Join([]string{
-		string(step.Provider),
-		string(step.Capability),
+		encodeField(string(step.Provider)),
+		encodeField(string(step.Capability)),
 		step.Version.String(),
 		step.Status.String(),
 		step.Failure.String(),
-		string(step.Before),
-		string(step.After),
-	}, ":")
+		encodeField(string(step.Before)),
+		encodeField(string(step.After)),
+	}, "|")
 }
 
 func validateStep(step Step) Outcome {
@@ -74,15 +83,21 @@ func validateStep(step Step) Outcome {
 	if step.Status == StatusFailed && step.Failure == ErrNone {
 		return Failed(ErrReceiptInvalid, string(step.Provider), "failed step requires a failure code")
 	}
+	if step.Status != StatusPassed && step.Status != StatusFailed {
+		return Failed(ErrReceiptInvalid, string(step.Provider), "step status must be passed or failed")
+	}
+	if step.Status == StatusPassed && (step.Before == "" || step.After == "") {
+		return Failed(ErrReceiptInvalid, string(step.Provider), "passed step requires attestation hashes")
+	}
 	if step.Status == StatusPassed && step.Failure != ErrNone {
 		return Failed(ErrReceiptInvalid, string(step.Provider), "passed step can not carry a failure code")
 	}
 	return Passed()
 }
 
-func failureCodeText(failure *Failure) string {
+func failureText(failure *Failure) string {
 	if failure == nil {
 		return "none"
 	}
-	return failure.Code.String()
+	return failure.Code.String() + "|" + encodeField(failure.Subject) + "|" + encodeField(failure.Detail)
 }

@@ -39,10 +39,16 @@ func (snapshot Snapshot) Has(key string) bool {
 	return ok
 }
 
-func SnapshotHash(snapshot Snapshot) Hash {
-	builder := []string{snapshot.Version.String()}
+func CheckSnapshotVersion(snapshot Snapshot, version Version) Outcome {
+	if snapshot.Version.Compare(version) != 0 {
+		return Failed(ErrVersionIncompatible, "snapshot", "snapshot declares "+snapshot.Version.String()+", registry declares "+version.String())
+	}
+	return Passed()
+}
+
+func SnapshotHash(snapshot Snapshot) Hash {	builder := []string{snapshot.Version.String()}
 	for _, metric := range sortedMetrics(snapshot.Metrics) {
-		builder = append(builder, metric.Key+":"+int64Text(metric.Value))
+		builder = append(builder, encodeField(metric.Key)+":"+int64Text(metric.Value))
 	}
 	return hashText(strings.Join(builder, "|"))
 }

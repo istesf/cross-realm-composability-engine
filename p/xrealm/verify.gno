@@ -24,6 +24,9 @@ func Diff(before Snapshot, after Snapshot) ([]Delta, Outcome) {
 }
 
 func Verify(before Snapshot, after Snapshot, expected []Delta) Outcome {
+	if len(before.Metrics) == 0 || len(after.Metrics) == 0 {
+		return Failed(ErrSnapshotInvalid, "snapshot", "empty snapshot can not prove a composition")
+	}
 	actual, outcome := Diff(before, after)
 	if !outcome.IsOK() {
 		return outcome

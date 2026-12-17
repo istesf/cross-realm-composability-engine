@@ -29,6 +29,10 @@ func Bump(cur realm) xrealm.Outcome {
 	return xrealm.Passed()
 }
 
+func Count(cur realm) int64 {
+	return count
+}
+
 func Snapshot(cur realm) xrealm.Snapshot {
 	return xrealm.Snapshot{
 		Version: Manifest().Version,

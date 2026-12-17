@@ -6,7 +6,7 @@ const registryPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6
 
 func Render(path string) string {
 	if path != "" {
-		return "# Composer\n\nUnknown path: `" + path + "`"
+		return "# Composer\n\nUnknown path"
 	}
 	last := "none"
 	if lastReceipt != "" {

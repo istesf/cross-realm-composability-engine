@@ -9,6 +9,9 @@ func (manifest Manifest) Validate() Outcome {
 	if manifest.Version.IsZero() {
 		return Failed(ErrManifestInvalid, string(manifest.Realm), "version must not be zero")
 	}
+	if manifest.Version.Major < 0 || manifest.Version.Minor < 0 || manifest.Version.Patch < 0 {
+		return Failed(ErrManifestInvalid, string(manifest.Realm), "version components must not be negative")
+	}
 	if outcome := validateCapabilities(manifest.Provides); !outcome.IsOK() {
 		return outcome
 	}
@@ -37,14 +40,14 @@ func (manifest Manifest) Clone() Manifest {
 
 func (manifest Manifest) canonical() string {
 	builder := []string{
-		string(manifest.Realm),
+		encodeField(string(manifest.Realm)),
 		manifest.Version.String(),
 	}
 	for _, capability := range sortedCapabilities(manifest.Provides) {
-		builder = append(builder, string(capability.Name)+":"+capability.Mode.String())
+		builder = append(builder, encodeField(string(capability.Name))+":"+capability.Mode.String())
 	}
 	for _, requirement := range sortedRequirements(manifest.Requires) {
-		builder = append(builder, string(requirement.Name)+":"+requirement.Mode.String()+":"+requirement.MinVersion.String())
+		builder = append(builder, encodeField(string(requirement.Name))+":"+requirement.Mode.String()+":"+requirement.MinVersion.String())
 	}
 	return strings.Join(builder, "|")
 }
@@ -54,10 +57,45 @@ func validRealmPath(path RealmPath) bool {
 	if !strings.HasPrefix(value, "gno.land/r/") {
 		return false
 	}
-	if strings.Contains(value, ":") || strings.Contains(value, "#") {
+	if strings.Contains(value, ":") || strings.Contains(value, "#") || strings.Contains(value, "..") {
+		return false
+	}
+	if len(value) > 160 {
+		return false
+	}
+	for _, character := range value {
+		if character >= 'a' && character <= 'z' {
+			continue
+		}
+		if character >= '0' && character <= '9' {
+			continue
+		}
+		if character == '.' || character == '_' || character == '-' || character == '/' {
+			continue
+		}
 		return false
 	}
 	return len(strings.TrimPrefix(value, "gno.land/r/")) > 0
+}
+
+func validCapabilityName(name CapabilityID) bool {
+	value := string(name)
+	if len(value) == 0 || len(value) > 64 {
+		return false
+	}
+	for _, character := range value {
+		if character >= 'a' && character <= 'z' {
+			continue
+		}
+		if character >= '0' && character <= '9' {
+			continue
+		}
+		if character == '.' || character == '_' || character == '-' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func validateCapabilities(capabilities []Capability) Outcome {
@@ -65,6 +103,12 @@ func validateCapabilities(capabilities []Capability) Outcome {
 	for _, capability := range capabilities {
 		if capability.Name == "" {
 			return Failed(ErrManifestInvalid, "capability", "name must not be empty")
+		}
+		if !validCapabilityName(capability.Name) {
+			return Failed(ErrManifestInvalid, string(capability.Name), "name must match [a-z0-9._-], max 64")
+		}
+		if capability.Mode != ModeRead && capability.Mode != ModeWrite {
+			return Failed(ErrManifestInvalid, string(capability.Name), "mode must be read or write")
 		}
 		if containsCapability(seen, capability.Name) {
 			return Failed(ErrManifestInvalid, string(capability.Name), "duplicate capability")
@@ -79,6 +123,12 @@ func validateRequirements(requirements []Requirement) Outcome {
 	for _, requirement := range requirements {
 		if requirement.Name == "" {
 			return Failed(ErrManifestInvalid, "requirement", "name must not be empty")
+		}
+		if !validCapabilityName(requirement.Name) {
+			return Failed(ErrManifestInvalid, string(requirement.Name), "name must match [a-z0-9._-], max 64")
+		}
+		if requirement.Mode != ModeRead && requirement.Mode != ModeWrite {
+			return Failed(ErrManifestInvalid, string(requirement.Name), "mode must be read or write")
 		}
 		if containsCapability(seen, requirement.Name) {
 			return Failed(ErrManifestInvalid, string(requirement.Name), "duplicate requirement")
