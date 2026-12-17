@@ -121,6 +121,10 @@ Live evidence:
 - on-chain rollback: `ComposeWithLiar` panicked with `postcondition-failed` (`expected 1 changes,
   got 0`) and the transaction was aborted; no receipt was appended and the liar balance stayed zero.
 
+Failed receipts are intentional: they record the rejection scenarios (incompatible version, missing
+capability) and prove that the composer stopped before the first mutation. The success path is the
+receipt marked `passed` above.
+
 ## Engineering invariants
 
 - Contracts first: manifests, requirement sets, `Outcome`/`FailureCode`, receipt schema, snapshot

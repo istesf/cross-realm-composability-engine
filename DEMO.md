@@ -101,3 +101,79 @@ gnokey query vm/qrender -data "gno.land/r/<ns>/registry/v2:" \
 5. 2:30 — rejection: incompatible version and missing capability, no state change, failed receipts.
 6. 3:10 — atomicity: `rollback_filetest.gno` with `liar`, balance stays zero.
 7. 3:40 — `scripts/check.sh` green and `xrealm-lint: ok`; close with the four gaps closed.
+
+## 6. Recording runbook
+
+Prepare before recording:
+
+- Close every window that shows internal files (`PLAN.md`, `WORKLOG.md`, `SUBMISSION.md`,
+  `AUDIT-FIXES.md`, the audit PDF, the methodology file). Only the repo, terminal and browser.
+- Browser tabs, in this order: registry v2, passed receipt, failed receipt (version), failed receipt
+  (capability), composer v2.
+- Terminal at the repo root, font 16+, `gno` in `PATH` (`C:\Users\r\bin` on Windows).
+- 1080p, 30 fps, no notifications; speak over the actions, do not type long URLs live.
+
+### Scene 1 — problem (0:00–0:25)
+
+Show `README.md`, the "Why this is not just a bridge" table. Say: Gno has `cross(cur)` and nothing
+else; a developer still has to discover compatible realms, preflight the call, handle boundary errors
+and prove the result.
+
+### Scene 2 — core and tests (0:25–1:00)
+
+In the terminal:
+
+```sh
+gno test ./p/xrealm
+```
+
+Say: typed manifests with capabilities and modes, integer semver, a closed failure taxonomy, snapshot
+deltas, receipts sealed by hash. Tests cover collisions, version mismatch, empty proofs, tampering.
+
+### Scene 3 — registry (1:00–1:40)
+
+Switch to the registry tab. Point at four providers: `echo` 1.0.0, `echov2` 1.2.0, `vault` 1.0.0,
+`liar` 1.0.0. Say: each manifest is self-registered — `Register` compares `cur.Previous().PkgPath()`
+with the declared realm, so no one can publish for another realm.
+
+### Scene 4 — successful composition (1:40–2:25)
+
+Open the passed receipt. Show two steps: `echov2` `echo.bump` 1.2.0 and `vault` `vault.deposit` 1.0.0,
+both passed. Say: the composer resolved capabilities, checked semver and modes, snapshotted both
+providers, executed, verified the two deltas against the capability getters, then sealed the receipt.
+The receipt ID is the hash of the full record.
+
+Optional live call (if comfortable on camera):
+
+```sh
+bash scripts/call.sh demo/v2 Compose -args 500
+```
+
+### Scene 5 — rejections (2:25–3:00)
+
+Open the two failed receipts. First: `version-incompatible` — consumer asked for `echo.bump >= 2.0.0`,
+provider is 1.2.0. Second: `capability-missing` — `vault.transfer` does not exist. Say: both are
+rejected before the first mutation, and the failed receipt is still recorded as evidence.
+
+### Scene 6 — atomic rollback (3:00–3:30)
+
+In the terminal:
+
+```sh
+gno test -run rollback_filetest.gno ./r/tests
+```
+
+Expected `true`, `0`. Say: the liar provider writes but reports an unchanged snapshot; `Verify` fails,
+the composer panics, the realm boundary aborts the transaction, and the balance stays zero. On chain
+the same call fails with `postcondition-failed: expected 1 changes, got 0`.
+
+### Scene 7 — QA and close (3:30–4:00)
+
+```sh
+./scripts/check.sh
+```
+
+(or `xrealm-lint.exe .` on Windows). Say: four filetests, unit tests and the linter are green; the
+linter blocks code/manifest drift, comments, oversized functions and BOM regressions. Close: four gaps
+closed — discovery, safe call, boundary errors, proof — deployed on `onyx-1` under `/v2`.
+
