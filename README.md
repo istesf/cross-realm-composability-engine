@@ -2,6 +2,8 @@
 
 Gnome Tavern Hackathon 2026 · Gno.land · testnet `onyx-1`
 
+Repository: https://github.com/istesf/cross-realm-composability-engine
+
 Gno gives developers a language for cross-realm calls (`cross(cur)`) and nothing else. Building a dApp
 from foreign realms still means answering four questions by hand: which realms are compatible, how to
 call them safely, what a boundary failure means, and how to prove that a composition did what it
