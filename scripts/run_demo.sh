@@ -18,7 +18,7 @@ call() {
 	shift
 	echo "calling ${function}"
 	printf '%s\n' "${GNOKEY_PASS}" | gnokey maketx call \
-		-pkgpath "gno.land/r/${NS}/demo" \
+		-pkgpath "gno.land/r/${NS}/demo/v2" \
 		-func "${function}" \
 		-gas-fee "${GAS_FEE}" \
 		-gas-wanted "${GAS_WANTED}" \

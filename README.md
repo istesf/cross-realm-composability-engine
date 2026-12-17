@@ -95,26 +95,29 @@ Expected: `ok` for the core package, four `ok` lines for the filetests, `xrealm-
 
 | Package | URL |
 | --- | --- |
-| core | https://latest.testnets.gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm |
-| registry | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry |
-| echo | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echo |
-| echov2 | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2 |
-| vault | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault |
-| liar | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar |
-| demo | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo |
+| core | https://latest.testnets.gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v2 |
+| registry | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2 |
+| echo | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echo/v2 |
+| echov2 | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v2 |
+| vault | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v2 |
+| liar | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v2 |
+| demo | https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v2 |
 
 Register providers by calling `Publish` on each provider, then call `Compose` on the composer. All
 calls use chain `onyx-1` and `https://rpc.onyx.testnets.gno.land:443`.
 
+The `/v2` packages are the audited and fixed version. The original v1 packages remain on chain,
+immutable, as the audited baseline; every link above points to v2.
+
 Live evidence:
 
-- registry matrix: https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry
+- registry matrix: https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2
 - successful receipt (2 steps, both passed):
-  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry:2c371c4d7f60
+  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2:2ff81d72a6b8
 - rejected receipt (version incompatible):
-  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry:697f76d0a934
+  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2:67dc334e42d9
 - rejected receipt (missing capability):
-  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry:212c6f9aa074
+  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2:762aefdd4161
 - on-chain rollback: `ComposeWithLiar` panicked with `postcondition-failed` (`expected 1 changes,
   got 0`) and the transaction was aborted; no receipt was appended and the liar balance stayed zero.
 

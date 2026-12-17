@@ -59,27 +59,27 @@ over 50 lines, on a realm without `Manifest()`, and on code/manifest drift in `c
 
 ## 4. On-chain walkthrough
 
-Registry page: `https://latest.testnets.gno.land/r/<ns>/registry`
+Registry page: `https://latest.testnets.gno.land/r/<ns>/registry/v2`
 
 - Providers table: `echo` 1.0.0, `echov2` 1.2.0, `vault` 1.0.0 with capabilities and modes.
 - Compositions table: successful receipts plus two rejected receipts with their failure codes.
 
-Composer page: `https://latest.testnets.gno.land/r/<ns>/demo`
+Composer page: `https://latest.testnets.gno.land/r/<ns>/demo/v2`
 
-Receipt page: `https://latest.testnets.gno.land/r/<ns>/registry:<prefix>`
+Receipt page: `https://latest.testnets.gno.land/r/<ns>/registry/v2:<prefix>`
 
 Manual calls:
 
 ```sh
-gnokey maketx call -pkgpath gno.land/r/<ns>/demo -func Compose -args 500 \
+gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func Compose -args 500 \
   -gas-fee 80000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 -broadcast hk
 
-gnokey maketx call -pkgpath gno.land/r/<ns>/demo -func ComposeIncompatible -args 1 \
+gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func ComposeIncompatible -args 1 \
   -gas-fee 80000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 -broadcast hk
 
-gnokey maketx call -pkgpath gno.land/r/<ns>/demo -func ComposeMissingCapability -args 1 \
+gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func ComposeMissingCapability -args 1 \
   -gas-fee 80000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 -broadcast hk
 ```
@@ -87,7 +87,7 @@ gnokey maketx call -pkgpath gno.land/r/<ns>/demo -func ComposeMissingCapability 
 Read back without gas:
 
 ```sh
-gnokey query vm/qrender -data "gno.land/r/<ns>/registry:" \
+gnokey query vm/qrender -data "gno.land/r/<ns>/registry/v2:" \
   -remote https://rpc.onyx.testnets.gno.land:443
 ```
 

@@ -1,6 +1,6 @@
 package registry
 
-import "gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm"
+import "gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v2"
 
 const maxManifests = 256
 
@@ -18,7 +18,7 @@ var deprecations []xrealm.Deprecation
 
 func Manifest() xrealm.Manifest {
 	return xrealm.Manifest{
-		Realm:   "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry",
+		Realm:   "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2",
 		Version: xrealm.Version{Major: 1, Minor: 0, Patch: 0},
 	}.Seal()
 }
