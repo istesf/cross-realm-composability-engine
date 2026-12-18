@@ -1,5 +1,8 @@
 # Cross-Realm Composability Engine
 
+[![CI](https://github.com/istesf/cross-realm-composability-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/istesf/cross-realm-composability-engine/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Gnome Tavern Hackathon 2026 · Gno.land · testnet `onyx-1`
 
 Repository: https://github.com/istesf/cross-realm-composability-engine
@@ -154,3 +157,13 @@ cmd/xrealm-lint       drift and style linter
 scripts               check and deploy runners
 contracts.json        declared crossing surface per realm
 ```
+
+## Continuous integration
+
+Every push and pull request runs `.github/workflows/ci.yml`, which installs `gno` v1.9.0 and executes
+`scripts/check.sh`: unit tests for `p/xrealm`, tests for each realm, every cross-realm filetest run
+individually, and the `xrealm-lint` drift and budget gate.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

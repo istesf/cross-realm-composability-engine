@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check.sh (unit, filetests, lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+          cache: false
+
+      - name: Install gno v1.9.0
+        run: |
+          curl -fsSL -o /usr/local/bin/gno https://github.com/gnolang/gno/releases/download/v1.9.0/gno_linux_amd64
+          chmod +x /usr/local/bin/gno
+          gno version
+
+      - name: Run scripts/check.sh
+        run: bash scripts/check.sh
