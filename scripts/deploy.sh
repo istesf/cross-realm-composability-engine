@@ -165,7 +165,7 @@ snapshot_sha256() {
 	local target="$1"
 	(
 		cd "${target}"
-		find . -maxdepth 1 \( -type f -name '*.gno' -o -type f -name 'gnomod.toml' \) | sort | while read -r file; do
+		find . -maxdepth 1 \( \( -type f -name '*.gno' ! -name '*_test.gno' ! -name '*_filetest.gno' \) -o -type f -name 'gnomod.toml' \) | sort | while read -r file; do
 			sha256sum "${file}"
 		done
 	) | sha256sum | awk '{print $1}'

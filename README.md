@@ -266,11 +266,11 @@ Live evidence:
 
 - registry matrix: https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3
 - successful receipt (2 steps, both passed):
-  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3:2ff81d72a6b8
+  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3:3c3096b44c3ee4e4
 - rejected receipt (version incompatible):
-  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3:67dc334e42d9
+  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3:658883d472949bfc
 - rejected receipt (missing capability):
-  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3:762aefdd4161
+  https://latest.testnets.gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3:a0cf653f87704bef
 - on-chain rollback: `ComposeWithLiar` panicked with `postcondition-failed` (`expected 1 changes,
   got 0`) and the transaction was aborted; no receipt was appended and the liar diagnostic getter
   stayed zero.
