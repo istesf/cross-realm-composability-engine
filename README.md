@@ -78,7 +78,7 @@ supports only address-based namespaces; named namespaces are not deployed yet).
   `registry-full` instead of silently evicting older records. A receipt's steps must reference
   manifests already in the registry; the registry authenticates authorship and sealing, not the
   truth of the claimed composition, and the render marks receipts as composer-declared.
-- `RegistryFull` has three reasons: manifest limit, per-realm version limit, per-composer receipt
+- `RegistryFull` has four reasons: manifest limit, per-realm version limit, per-composer receipt
   quota, and the global receipt window. There is no eviction path for manifests: a saturated
   manifest table stays saturated until the registry is redeployed; `Counts()` exposes current
   occupancy for monitoring.
