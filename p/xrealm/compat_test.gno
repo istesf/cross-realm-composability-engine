@@ -130,3 +130,67 @@ func TestCheckAllRejectsDuplicateProvider(t *testing.T) {
 		t.Fatal("duplicate provider accepted")
 	}
 }
+
+func TestCheckAllRejectsEmptyRequirements(t *testing.T) {
+	consumer := Manifest{Realm: "gno.land/r/test/consumer", Version: Version{1, 0, 0}}
+	provider := Manifest{Realm: "gno.land/r/test/provider", Version: Version{1, 0, 0}}
+	if outcome := CheckAll(consumer, []Manifest{provider}); outcome.IsOK() {
+		t.Fatal("consumer without requirements accepted")
+	}
+}
+
+func TestCheckAllRejectsSelfProvider(t *testing.T) {
+	consumer := Manifest{
+		Realm:   "gno.land/r/test/consumer",
+		Version: Version{1, 0, 0},
+		Requires: []Requirement{
+			{Name: "cap", Mode: ModeRead, MinVersion: Version{1, 0, 0}},
+		},
+	}
+	provider := Manifest{
+		Realm:   "gno.land/r/test/consumer",
+		Version: Version{1, 0, 0},
+		Provides: []Capability{
+			{Name: "cap", Mode: ModeRead},
+		},
+	}
+	if outcome := CheckAll(consumer, []Manifest{provider}); outcome.IsOK() {
+		t.Fatal("self provider accepted")
+	}
+}
+
+func TestResolveAllBindsRequirements(t *testing.T) {
+	consumer := Manifest{
+		Realm:   "gno.land/r/test/consumer",
+		Version: Version{1, 0, 0},
+		Requires: []Requirement{
+			{Name: "board.post", Mode: ModeWrite, MinVersion: Version{1, 0, 0}},
+			{Name: "vault.deposit", Mode: ModeWrite, MinVersion: Version{1, 0, 0}},
+		},
+	}
+	first := Manifest{
+		Realm:   "gno.land/r/test/board",
+		Version: Version{1, 0, 0},
+		Provides: []Capability{
+			{Name: "board.post", Mode: ModeWrite},
+		},
+	}
+	second := Manifest{
+		Realm:   "gno.land/r/test/vault",
+		Version: Version{1, 2, 0},
+		Provides: []Capability{
+			{Name: "vault.deposit", Mode: ModeWrite},
+		},
+	}
+	matches, outcome := ResolveAll(consumer, []Manifest{second, first})
+	if !outcome.IsOK() {
+		t.Fatalf("resolve failed: %s", outcome.Failure.Detail)
+	}
+	if len(matches) != 2 {
+		t.Fatalf("expected 2 matches, got %d", len(matches))
+	}
+	if matches[0].Realm != "gno.land/r/test/board" || matches[1].Realm != "gno.land/r/test/vault" {
+		t.Fatalf("requirements not bound to providers: %v", matches)
+	}
+}
+

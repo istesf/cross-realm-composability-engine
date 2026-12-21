@@ -1,13 +1,15 @@
 package vault
 
 import (
-	"gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2"
+	"gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3"
 )
 
-const realmPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v2")
+const realmPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v3")
 
 const maxDeposit int64 = 1000000
+
+const maxDeposited int64 = 9007199254740991
 
 var deposited int64
 
@@ -23,6 +25,12 @@ func Manifest() xrealm.Manifest {
 }
 
 func Publish(cur realm) xrealm.Outcome {
+	if !cur.IsCurrent() {
+		panic("vault: realm token is not current")
+	}
+	if cur.PkgPath() != string(realmPath) {
+		panic("vault: package path " + cur.PkgPath() + " does not match declared realm " + string(realmPath))
+	}
 	return registry.Register(cross(cur), Manifest())
 }
 
@@ -32,6 +40,9 @@ func Deposit(cur realm, amount int64) xrealm.Outcome {
 	}
 	if amount > maxDeposit {
 		return xrealm.Failed(xrealm.ErrPreconditionFailed, "amount", "exceeds single deposit limit")
+	}
+	if deposited > maxDeposited-amount {
+		return xrealm.Failed(xrealm.ErrPreconditionFailed, "deposited", "accumulator limit reached")
 	}
 	deposited = deposited + amount
 	return xrealm.Passed()

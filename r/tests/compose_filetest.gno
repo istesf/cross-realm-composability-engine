@@ -1,13 +1,13 @@
 // PKGPATH: gno.land/r/test/driver
-package driver_test
+package driver
 
 import (
 	"strings"
 
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v2"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v3"
 )
 
 var firstStatus string
@@ -34,6 +34,12 @@ var receiptVisible bool
 
 var hashesDiffer bool
 
+var lastRenderedHasID bool
+
+var renderUnknownPath bool
+
+var shortPrefixRejected bool
+
 func init(cur realm) {
 	echov2.Publish(cross(cur))
 	vault.Publish(cross(cur))
@@ -51,7 +57,10 @@ func init(cur realm) {
 	missingCode = missingOutcome.Failure.Code.String()
 	manifestCount, receiptCount = registry.Counts()
 	lastMatches = demo.LastReceipt() == second.ID
-	receiptVisible = strings.Contains(registry.Render(string(second.ID)[:8]), "passed")
+	receiptVisible = strings.Contains(registry.Render(string(second.ID)[:16]), "passed")
+	shortPrefixRejected = strings.Contains(registry.Render(string(second.ID)[:8]), "at least 16")
+	lastRenderedHasID = strings.Contains(demo.Render(""), string(second.ID))
+	renderUnknownPath = strings.Contains(demo.Render("extra"), "Unknown path")
 }
 
 func main() {
@@ -67,6 +76,9 @@ func main() {
 	println(lastMatches)
 	println(receiptVisible)
 	println(hashesDiffer)
+	println(lastRenderedHasID)
+	println(renderUnknownPath)
+	println(shortPrefixRejected)
 }
 
 // Output:
@@ -79,6 +91,9 @@ func main() {
 // capability-missing
 // 2
 // 4
+// true
+// true
+// true
 // true
 // true
 // true

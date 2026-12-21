@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -20,23 +19,38 @@ const (
 type contract struct {
 	Module   string   `json:"module"`
 	Crossing []string `json:"crossing"`
+	Read     []string `json:"read"`
 }
 
 type report struct {
 	violations []string
 	packages   int
+	seen       map[string]bool
 }
 
 func main() {
 	root := "."
+	cli := false
 	if len(os.Args) > 1 {
 		root = os.Args[1]
+		cli = true
 	}
-	rep := &report{}
-	contracts := loadContracts(filepath.Join(root, "contracts.json"))
+	rep := &report{seen: map[string]bool{}}
+	contracts, err := loadContracts(filepath.Join(root, "contracts.json"))
+	if err != "" {
+		rep.violations = append(rep.violations, "contracts.json: "+err)
+	}
 	walk(root, rep, contracts)
+	if cli && rep.packages < len(contracts) {
+		rep.violations = append(rep.violations, "coverage: checked "+fmt.Sprint(rep.packages)+" packages, expected at least "+fmt.Sprint(len(contracts)))
+	}
 	if rep.packages == 0 {
 		rep.violations = append(rep.violations, "no packages checked")
+	}
+	for module := range contracts {
+		if !rep.seen[module] {
+			rep.violations = append(rep.violations, module+": manifest entry has no package in the tree")
+		}
 	}
 	if len(rep.violations) == 0 {
 		fmt.Println("xrealm-lint: ok")
@@ -49,55 +63,79 @@ func main() {
 	os.Exit(1)
 }
 
-func loadContracts(path string) map[string]contract {
-	body, err := os.ReadFile(path)
-	if err != nil {
-		return map[string]contract{}
-	}
-	var contracts []contract
-	if err := json.Unmarshal(body, &contracts); err != nil {
-		return map[string]contract{}
-	}
-	index := map[string]contract{}
-	for _, entry := range contracts {
-		index[entry.Module] = entry
-	}
-	return index
-}
-
 func walk(root string, rep *report, contracts map[string]contract) {
 	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
-			return err
+			rep.violations = append(rep.violations, path+": walk error: "+err.Error())
+			return nil
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			rep.violations = append(rep.violations, path+": symlink is not allowed")
+			return nil
 		}
 		if !info.IsDir() {
 			return nil
 		}
-		if strings.HasPrefix(info.Name(), ".") && path != root {
-			return filepath.SkipDir
+		if path == root {
+			modulePath, hasModule, moduleErr := readModule(filepath.Join(path, "gnomod.toml"))
+			if moduleErr != "" {
+				rep.violations = append(rep.violations, path+": gnomod.toml unreadable: "+moduleErr)
+			} else if hasModule {
+				checkPackage(modulePath, path, rep, contracts)
+			}
+			return nil
 		}
-		if info.Name() == "filetests" || info.Name() == "cmd" {
-			return filepath.SkipDir
-		}
-		checkPackage(path, rep, contracts)
-		return nil
+		return visitDirectory(path, info, rep, contracts)
 	})
 	if err != nil {
 		rep.violations = append(rep.violations, "walk failed: "+err.Error())
 	}
 }
 
-func checkPackage(dir string, rep *report, contracts map[string]contract) {
-	modulePath, ok := readModule(filepath.Join(dir, "gnomod.toml"))
-	if !ok {
+func visitDirectory(path string, info os.FileInfo, rep *report, contracts map[string]contract) error {
+	if strings.HasPrefix(info.Name(), ".") {
+		if _, hasModule, _ := readModule(filepath.Join(path, "gnomod.toml")); hasModule {
+			rep.violations = append(rep.violations, path+": package under a hidden directory")
+		}
+		return filepath.SkipDir
+	}
+	modulePath, hasModule, moduleErr := readModule(filepath.Join(path, "gnomod.toml"))
+	if moduleErr != "" {
+		rep.violations = append(rep.violations, path+": gnomod.toml unreadable: "+moduleErr)
+		return filepath.SkipDir
+	}
+	if hasModule {
+		if info.Name() == "filetests" || info.Name() == "cmd" {
+			rep.violations = append(rep.violations, path+": package in a reserved directory")
+		}
+		checkPackage(modulePath, path, rep, contracts)
+		return nil
+	}
+	if info.Name() == "filetests" || info.Name() == "cmd" {
+		return filepath.SkipDir
+	}
+	if hasGnoFiles(path) {
+		rep.violations = append(rep.violations, path+": gnomod.toml missing")
+	}
+	return nil
+}
+
+func checkPackage(modulePath string, dir string, rep *report, contracts map[string]contract) {
+	rep.packages = rep.packages + 1
+	rep.seen[modulePath] = true
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		rep.violations = append(rep.violations, dir+": read error: "+err.Error())
 		return
 	}
-	rep.packages = rep.packages + 1
-	files := gnoFiles(dir)
+	files := gnoFiles(entries)
+	checkFiletestOnly(modulePath, dir, files, entries, rep, contracts)
 	if len(files) == 0 {
 		return
 	}
 	crossing := []string{}
+	reads := []string{}
+	called := map[string]bool{}
 	for _, file := range files {
 		set := token.NewFileSet()
 		parsed, err := parser.ParseFile(set, filepath.Join(dir, file), nil, parser.ParseComments)
@@ -107,19 +145,30 @@ func checkPackage(dir string, rep *report, contracts map[string]contract) {
 		}
 		rep.checkComments(file, set, parsed)
 		rep.checkFileLength(dir, file)
-		rep.checkFunctions(file, parsed, set, &crossing)
+		rep.checkPathLiterals(modulePath, file, parsed)
+		rep.checkFunctions(file, parsed, set, &crossing, &reads, called)
 	}
+	rep.checkGuards(modulePath, called)
 	if strings.HasPrefix(modulePath, "gno.land/r/") {
 		rep.checkManifest(modulePath, dir, files)
 	}
-	rep.checkContract(modulePath, crossing, contracts)
+	rep.checkContract(modulePath, crossing, reads, contracts)
 }
 
-func gnoFiles(dir string) []string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil
+func checkFiletestOnly(modulePath string, dir string, files []string, entries []os.DirEntry, rep *report, contracts map[string]contract) {
+	if !strings.HasPrefix(modulePath, "gno.land/r/") || len(files) > 0 {
+		return
 	}
+	if len(filetestFiles(entries)) == 0 {
+		rep.violations = append(rep.violations, dir+": empty package without code or filetests")
+		return
+	}
+	if _, ok := contracts[modulePath]; ok {
+		rep.violations = append(rep.violations, modulePath+": filetest-only package must not declare a contract")
+	}
+}
+
+func gnoFiles(entries []os.DirEntry) []string {
 	files := []string{}
 	for _, entry := range entries {
 		name := entry.Name()
@@ -135,61 +184,85 @@ func gnoFiles(dir string) []string {
 	return files
 }
 
-func readModule(path string) (string, bool) {
+func filetestFiles(entries []os.DirEntry) []string {
+	files := []string{}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), "_filetest.gno") {
+			files = append(files, entry.Name())
+		}
+	}
+	return files
+}
+
+func hasGnoFiles(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	return len(gnoFiles(entries)) > 0
+}
+
+func readModule(path string) (string, bool, string) {
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return "", false
+		return "", false, ""
 	}
-	text := strings.TrimPrefix(string(body), "\ufeff")
+	text, bomErr := stripBOM(string(body))
+	if bomErr != "" {
+		return "", false, bomErr
+	}
+	found := ""
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "module") {
-			parts := strings.Split(line, "\"")
-			if len(parts) >= 2 {
+		if !strings.HasPrefix(line, "module") {
+			continue
+		}
+		rest := strings.TrimSpace(strings.TrimPrefix(line, "module"))
+		if !strings.HasPrefix(rest, "=") && !strings.HasPrefix(rest, "\"") && !strings.HasPrefix(rest, "'") {
+			continue
+		}
+		value, ok := parseModuleValue(rest)
+		if !ok {
+			return "", false, "malformed module declaration"
+		}
+		if found != "" {
+			return "", false, "duplicate module declaration"
+		}
+		found = value
+	}
+	if found == "" {
+		return "", false, ""
+	}
+	return found, true, ""
+}
+
+func parseModuleValue(rest string) (string, bool) {
+	rest = strings.TrimSpace(strings.TrimPrefix(rest, "="))
+	rest = strings.TrimSpace(rest)
+	for _, quote := range []string{"\"", "'"} {
+		if strings.HasPrefix(rest, quote) {
+			parts := strings.Split(rest, quote)
+			if len(parts) >= 3 && strings.TrimSpace(parts[len(parts)-1]) == "" {
 				return parts[1], true
 			}
+			return "", false
 		}
 	}
 	return "", false
 }
 
-func (rep *report) checkComments(file string, set *token.FileSet, parsed *ast.File) {
-	for _, group := range parsed.Comments {
-		rep.violations = append(rep.violations, file+":"+position(set, group.Pos())+": comment is forbidden")
+func isReadSurface(function *ast.FuncDecl) bool {
+	name := function.Name.Name
+	if name == "Manifest" || name == "Render" {
+		return false
 	}
-}
-
-func (rep *report) checkFileLength(dir string, file string) {
-	body, err := os.ReadFile(filepath.Join(dir, file))
-	if err != nil {
-		return
+	if function.Type.Params != nil && function.Type.Params.NumFields() > 0 {
+		return false
 	}
-	lines := strings.Count(string(body), "\n") + 1
-	if lines > maxFileLines {
-		rep.violations = append(rep.violations, file+": file has "+fmt.Sprint(lines)+" lines, budget "+fmt.Sprint(maxFileLines))
+	if function.Type.Results == nil || function.Type.Results.NumFields() == 0 {
+		return false
 	}
-}
-
-func (rep *report) checkFunctions(file string, parsed *ast.File, set *token.FileSet, crossing *[]string) {
-	for _, declaration := range parsed.Decls {
-		function, ok := declaration.(*ast.FuncDecl)
-		if !ok {
-			continue
-		}
-		start := set.Position(function.Pos())
-		end := set.Position(function.End())
-		if end.Line-start.Line+1 > maxFuncLines {
-			rep.violations = append(rep.violations, file+":"+fmt.Sprint(start.Line)+": function "+function.Name.Name+" exceeds "+fmt.Sprint(maxFuncLines)+" lines")
-		}
-		if isCrossing(function) {
-			if function.Name.IsExported() {
-				*crossing = append(*crossing, function.Name.Name)
-			}
-			if len(function.Type.Params.List[0].Names) > 0 && function.Type.Params.List[0].Names[0].Name != "cur" {
-				rep.violations = append(rep.violations, file+":"+fmt.Sprint(start.Line)+": first realm parameter must be cur")
-			}
-		}
-	}
+	return true
 }
 
 func isCrossing(function *ast.FuncDecl) bool {
@@ -197,46 +270,22 @@ func isCrossing(function *ast.FuncDecl) bool {
 		return false
 	}
 	first := function.Type.Params.List[0]
-	if len(first.Names) == 0 {
+	if ident, ok := first.Type.(*ast.Ident); ok && ident.Name == "realm" {
+		return true
+	}
+	if sel, ok := first.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "realm" {
+		return true
+	}
+	return false
+}
+
+func returnsManifest(expr ast.Expr) bool {
+	switch value := expr.(type) {
+	case *ast.Ident:
+		return value.Name == "Manifest"
+	case *ast.SelectorExpr:
+		return value.Sel.Name == "Manifest"
+	default:
 		return false
 	}
-	ident, ok := first.Type.(*ast.Ident)
-	return ok && ident.Name == "realm"
-}
-
-func (rep *report) checkManifest(modulePath string, dir string, files []string) {
-	for _, file := range files {
-		parsed, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, file), nil, 0)
-		if err != nil {
-			continue
-		}
-		for _, declaration := range parsed.Decls {
-			function, ok := declaration.(*ast.FuncDecl)
-			if ok && function.Name.Name == "Manifest" && function.Type.Params.NumFields() == 0 {
-				return
-			}
-		}
-	}
-	rep.violations = append(rep.violations, modulePath+": realm must export Manifest()")
-}
-
-func (rep *report) checkContract(modulePath string, crossing []string, contracts map[string]contract) {
-	entry, ok := contracts[modulePath]
-	if !ok {
-		if len(crossing) > 0 {
-			rep.violations = append(rep.violations, modulePath+": no contract entry for crossing functions")
-		}
-		return
-	}
-	sort.Strings(crossing)
-	expected := append([]string{}, entry.Crossing...)
-	sort.Strings(expected)
-	if strings.Join(crossing, ",") != strings.Join(expected, ",") {
-		rep.violations = append(rep.violations, modulePath+": manifest drift: code "+strings.Join(crossing, ",")+" contract "+strings.Join(expected, ","))
-	}
-}
-
-func position(set *token.FileSet, pos token.Pos) string {
-	position := set.Position(pos)
-	return fmt.Sprint(position.Line)
 }

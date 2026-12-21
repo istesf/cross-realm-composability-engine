@@ -19,7 +19,13 @@ const (
 	ErrReceiptInvalid
 	ErrReceiptUnauthorized
 	ErrSnapshotInvalid
+	ErrRegistryFull
+	ErrManifestUnsealed
 )
+
+func (code FailureCode) Valid() bool {
+	return code >= ErrNone && code <= ErrManifestUnsealed
+}
 
 func (code FailureCode) String() string {
 	switch code {
@@ -55,8 +61,12 @@ func (code FailureCode) String() string {
 		return "receipt-unauthorized"
 	case ErrSnapshotInvalid:
 		return "snapshot-invalid"
+	case ErrRegistryFull:
+		return "registry-full"
+	case ErrManifestUnsealed:
+		return "manifest-unsealed"
 	default:
-		panic("xrealm: unknown failure code")
+		return "invalid"
 	}
 }
 
@@ -80,7 +90,7 @@ func (status Status) String() string {
 	case StatusFailed:
 		return "failed"
 	default:
-		panic("xrealm: unknown status")
+		return "invalid"
 	}
 }
 
@@ -106,4 +116,17 @@ func Failed(code FailureCode, subject string, detail string) Outcome {
 
 func (outcome Outcome) IsOK() bool {
 	return outcome.Status == StatusPassed
+}
+
+func (outcome Outcome) IsValid() bool {
+	if outcome.Status == StatusPassed {
+		return outcome.Failure == nil
+	}
+	if outcome.Status != StatusFailed {
+		return false
+	}
+	if outcome.Failure == nil {
+		return false
+	}
+	return outcome.Failure.Code.Valid() && outcome.Failure.Code != ErrNone
 }

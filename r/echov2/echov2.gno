@@ -1,11 +1,13 @@
 package echov2
 
 import (
-	"gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2"
+	"gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3"
 )
 
-const realmPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v2")
+const realmPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v3")
+
+const maxCount int64 = 9007199254740991
 
 var count int64
 
@@ -21,10 +23,19 @@ func Manifest() xrealm.Manifest {
 }
 
 func Publish(cur realm) xrealm.Outcome {
+	if !cur.IsCurrent() {
+		panic("echov2: realm token is not current")
+	}
+	if cur.PkgPath() != string(realmPath) {
+		panic("echov2: package path " + cur.PkgPath() + " does not match declared realm " + string(realmPath))
+	}
 	return registry.Register(cross(cur), Manifest())
 }
 
 func Bump(cur realm) xrealm.Outcome {
+	if count >= maxCount {
+		return xrealm.Failed(xrealm.ErrPreconditionFailed, "count", "counter limit reached")
+	}
 	count = count + 1
 	return xrealm.Passed()
 }

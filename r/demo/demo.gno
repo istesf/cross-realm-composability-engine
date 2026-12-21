@@ -1,22 +1,26 @@
 package demo
 
 import (
-	"gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2"
-	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v2"
+	"gno.land/p/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/xrealm/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3"
+	"gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v3"
 )
 
-const realmPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v2")
+const realmPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v3")
 
-const echoPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v2")
+const echoPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v3")
 
-const vaultPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v2")
+const vaultPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v3")
 
-const liarPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v2")
+const liarPath = xrealm.RealmPath("gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v3")
 
 var lastReceipt xrealm.CompositionID
+
+var lastPassedReceipt xrealm.CompositionID
+
+var lastRejectedReceipt xrealm.CompositionID
 
 func ConsumerManifest() xrealm.Manifest {
 	return consumerRequiring([]xrealm.Requirement{
@@ -30,6 +34,10 @@ func Manifest() xrealm.Manifest {
 }
 
 func Compose(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
+	requireSelf(cur)
+	if cur.Previous().IsEphemeral() {
+		panic("demo: ephemeral realms can not compose")
+	}
 	consumer := ConsumerManifest()
 	origin := originOf(cur)
 	if amount <= 0 {
@@ -64,13 +72,17 @@ func Compose(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
 	requireVerified(beforeEcho, afterEcho, []xrealm.Delta{{Key: "echo.count", Value: 1}})
 	requireVerified(beforeVault, afterVault, []xrealm.Delta{{Key: "vault.deposited", Value: amount}})
 	steps := []xrealm.Step{
-		passedStep(echoPath, "echo.bump", echoManifest.Version, beforeEcho, afterEcho),
-		passedStep(vaultPath, "vault.deposit", vaultManifest.Version, beforeVault, afterVault),
+		passedStep(echoPath, "echo.bump", echoManifest.Version, beforeEcho, afterEcho, []xrealm.Delta{{Key: "echo.count", Value: 1}}),
+		passedStep(vaultPath, "vault.deposit", vaultManifest.Version, beforeVault, afterVault, []xrealm.Delta{{Key: "vault.deposited", Value: amount}}),
 	}
 	return commit(cur, xrealm.Receipt{Composer: realmPath, Origin: origin, Steps: steps, Result: xrealm.Passed()})
 }
 
 func ComposeIncompatible(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
+	requireSelf(cur)
+	if cur.Previous().IsEphemeral() {
+		panic("demo: ephemeral realms can not compose")
+	}
 	consumer := consumerRequiring([]xrealm.Requirement{
 		{Name: "echo.bump", Mode: xrealm.ModeWrite, MinVersion: xrealm.Version{Major: 2, Minor: 0, Patch: 0}},
 	})
@@ -87,6 +99,10 @@ func ComposeIncompatible(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcom
 }
 
 func ComposeMissingCapability(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
+	requireSelf(cur)
+	if cur.Previous().IsEphemeral() {
+		panic("demo: ephemeral realms can not compose")
+	}
 	consumer := consumerRequiring([]xrealm.Requirement{
 		{Name: "vault.transfer", Mode: xrealm.ModeWrite, MinVersion: xrealm.Version{Major: 1, Minor: 0, Patch: 0}},
 	})
@@ -103,10 +119,17 @@ func ComposeMissingCapability(cur realm, amount int64) (xrealm.Receipt, xrealm.O
 }
 
 func ComposeWithLiar(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
+	requireSelf(cur)
+	if cur.Previous().IsEphemeral() {
+		panic("demo: ephemeral realms can not compose")
+	}
 	consumer := consumerRequiring([]xrealm.Requirement{
 		{Name: "liar.deposit", Mode: xrealm.ModeWrite, MinVersion: xrealm.Version{Major: 1, Minor: 0, Patch: 0}},
 	})
 	origin := originOf(cur)
+	if amount <= 0 {
+		return commit(cur, reject("amount-liar", origin, liarPath, "liar.deposit", xrealm.Failed(xrealm.ErrPreconditionFailed, "amount", "must be positive")))
+	}
 	liarManifest, _, outcome := registry.Resolve(cross(cur), string(liarPath), "liar.deposit")
 	if !outcome.IsOK() {
 		return commit(cur, reject("resolve-liar", origin, liarPath, "liar.deposit", outcome))
@@ -121,12 +144,12 @@ func ComposeWithLiar(cur realm, amount int64) (xrealm.Receipt, xrealm.Outcome) {
 	after := liarSnapshot(cur)
 	requireVersion(after, liarManifest.Version)
 	requireVerified(before, after, []xrealm.Delta{{Key: "liar.deposited", Value: amount}})
-	steps := []xrealm.Step{passedStep(liarPath, "liar.deposit", liarManifest.Version, before, after)}
+	steps := []xrealm.Step{passedStep(liarPath, "liar.deposit", liarManifest.Version, before, after, []xrealm.Delta{{Key: "liar.deposited", Value: amount}})}
 	return commit(cur, xrealm.Receipt{Composer: realmPath, Origin: origin, Steps: steps, Result: xrealm.Passed()})
 }
 
 func echoSnapshot(cur realm) xrealm.Snapshot {
-	return echov2.Snapshot(cross(cur))
+	return echov2.Snapshot(cross(cur)).Clone()
 }
 
 func echoBump(cur realm) xrealm.Outcome {
@@ -134,7 +157,7 @@ func echoBump(cur realm) xrealm.Outcome {
 }
 
 func vaultSnapshot(cur realm) xrealm.Snapshot {
-	return vault.Snapshot(cross(cur))
+	return vault.Snapshot(cross(cur)).Clone()
 }
 
 func vaultDeposit(cur realm, amount int64) xrealm.Outcome {
@@ -150,7 +173,7 @@ func vaultBalance(cur realm) int64 {
 }
 
 func liarSnapshot(cur realm) xrealm.Snapshot {
-	return liar.Snapshot(cross(cur))
+	return liar.Snapshot(cross(cur)).Clone()
 }
 
 func liarDeposit(cur realm, amount int64) xrealm.Outcome {
@@ -165,11 +188,24 @@ func consumerRequiring(requirements []xrealm.Requirement) xrealm.Manifest {
 	}
 }
 
-func originOf(cur realm) string {
-	return cur.Previous().String()
+func requireSelf(cur realm) {
+	if !cur.IsCurrent() {
+		panic("demo: realm token is not current")
+	}
+	if cur.PkgPath() != string(realmPath) {
+		panic("demo: package path " + cur.PkgPath() + " does not match declared realm " + string(realmPath))
+	}
 }
 
-func passedStep(provider xrealm.RealmPath, capability xrealm.CapabilityID, version xrealm.Version, before xrealm.Snapshot, after xrealm.Snapshot) xrealm.Step {
+func originOf(cur realm) string {
+	previous := cur.Previous()
+	if previous.IsUserCall() {
+		return "user:" + previous.Address().String()
+	}
+	return "realm:" + previous.PkgPath()
+}
+
+func passedStep(provider xrealm.RealmPath, capability xrealm.CapabilityID, version xrealm.Version, before xrealm.Snapshot, after xrealm.Snapshot, expected []xrealm.Delta) xrealm.Step {
 	return xrealm.Step{
 		Provider:   provider,
 		Capability: capability,
@@ -178,49 +214,67 @@ func passedStep(provider xrealm.RealmPath, capability xrealm.CapabilityID, versi
 		Failure:    xrealm.ErrNone,
 		Before:     xrealm.SnapshotHash(before),
 		After:      xrealm.SnapshotHash(after),
+		Expected:   expected,
+		Verified:   true,
 	}
 }
 
 func reject(purpose string, origin string, provider xrealm.RealmPath, capability xrealm.CapabilityID, outcome xrealm.Outcome) xrealm.Receipt {
+	failure := failureOf(outcome)
 	step := xrealm.Step{
 		Provider:   provider,
 		Capability: capability,
 		Status:     xrealm.StatusFailed,
-		Failure:    outcome.Failure.Code,
+		Failure:    failure.Code,
 	}
 	return xrealm.Receipt{
 		Composer: realmPath,
 		Origin:   origin,
 		Steps:    []xrealm.Step{step},
-		Result:   xrealm.Failed(outcome.Failure.Code, outcome.Failure.Subject, purpose+": "+outcome.Failure.Detail),
+		Result:   xrealm.Failed(failure.Code, failure.Subject, purpose+": "+failure.Detail),
 	}
 }
 
 func commit(cur realm, receipt xrealm.Receipt) (xrealm.Receipt, xrealm.Outcome) {
 	sealed := receipt.Seal()
 	if outcome := registry.AppendReceipt(cross(cur), sealed); !outcome.IsOK() {
-		panic(outcome.Failure)
+		panic(failureOf(outcome))
 	}
-	lastReceipt = sealed.ID
+	if sealed.Result.IsOK() {
+		lastReceipt = sealed.ID
+		lastPassedReceipt = sealed.ID
+	} else {
+		lastRejectedReceipt = sealed.ID
+	}
 	return sealed, sealed.Result
 }
 
 func requireSuccess(outcome xrealm.Outcome) {
 	if !outcome.IsOK() {
-		panic(outcome.Failure)
+		panic(failureOf(outcome))
 	}
 }
 
 func requireVerified(before xrealm.Snapshot, after xrealm.Snapshot, expected []xrealm.Delta) {
 	if outcome := xrealm.Verify(before, after, expected); !outcome.IsOK() {
-		panic(outcome.Failure)
+		panic(failureOf(outcome))
 	}
 }
 
 func requireVersion(snapshot xrealm.Snapshot, version xrealm.Version) {
 	if outcome := xrealm.CheckSnapshotVersion(snapshot, version); !outcome.IsOK() {
-		panic(outcome.Failure)
+		panic(failureOf(outcome))
 	}
+}
+
+func failureOf(outcome xrealm.Outcome) *xrealm.Failure {
+	if outcome.Failure == nil {
+		return xrealm.Failed(xrealm.ErrPostconditionFailed, "outcome", "failed outcome without detail").Failure
+	}
+	if !outcome.Failure.Code.Valid() {
+		return xrealm.Failed(xrealm.ErrPostconditionFailed, outcome.Failure.Subject, outcome.Failure.Detail).Failure
+	}
+	return outcome.Failure
 }
 
 func requireMetric(snapshot xrealm.Snapshot, key string, expected int64) {

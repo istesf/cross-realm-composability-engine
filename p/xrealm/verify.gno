@@ -1,5 +1,11 @@
 package xrealm
 
+const maxVerifyDeltas = maxSnapshotMetrics * 2
+
+const maxInt64Value int64 = 9223372036854775807
+
+const minInt64Value int64 = -9223372036854775807 - 1
+
 func Diff(before Snapshot, after Snapshot) ([]Delta, Outcome) {
 	if outcome := before.Validate(); !outcome.IsOK() {
 		return nil, outcome
@@ -7,25 +13,32 @@ func Diff(before Snapshot, after Snapshot) ([]Delta, Outcome) {
 	if outcome := after.Validate(); !outcome.IsOK() {
 		return nil, outcome
 	}
+	if len(before.Metrics) == 0 || len(after.Metrics) == 0 {
+		return nil, Failed(ErrSnapshotInvalid, "snapshot", "empty snapshot can not prove a composition")
+	}
 	if before.Version.Compare(after.Version) != 0 {
 		return nil, Failed(ErrSnapshotInvalid, "snapshot", "version changed during composition")
 	}
 	keys := unionKeys(before, after)
 	deltas := []Delta{}
 	for _, key := range keys {
-		previous, _ := before.Value(key)
-		current, _ := after.Value(key)
-		if previous == current {
+		previous, previousFound := before.Value(key)
+		current, currentFound := after.Value(key)
+		if previous == current && previousFound == currentFound {
 			continue
 		}
-		deltas = append(deltas, Delta{Key: key, Value: current - previous})
+		value, ok := deltaValue(previous, current)
+		if !ok {
+			return nil, Failed(ErrSnapshotInvalid, key, "delta overflows int64")
+		}
+		deltas = append(deltas, Delta{Key: key, Value: value})
 	}
 	return deltas, Passed()
 }
 
 func Verify(before Snapshot, after Snapshot, expected []Delta) Outcome {
-	if len(before.Metrics) == 0 || len(after.Metrics) == 0 {
-		return Failed(ErrSnapshotInvalid, "snapshot", "empty snapshot can not prove a composition")
+	if len(expected) == 0 {
+		return Failed(ErrPostconditionFailed, "delta", "expected deltas must not be empty")
 	}
 	actual, outcome := Diff(before, after)
 	if !outcome.IsOK() {
@@ -51,6 +64,9 @@ func Verify(before Snapshot, after Snapshot, expected []Delta) Outcome {
 }
 
 func validateDeltas(deltas []Delta) Outcome {
+	if len(deltas) > maxVerifyDeltas {
+		return Failed(ErrPostconditionFailed, "delta", "expected delta limit reached")
+	}
 	seen := []string{}
 	for _, delta := range deltas {
 		if delta.Key == "" {
@@ -99,4 +115,14 @@ func sortedTexts(values []string) []string {
 
 func intText(value int) string {
 	return int64Text(int64(value))
+}
+
+func deltaValue(previous int64, current int64) (int64, bool) {
+	if previous > 0 && current < minInt64Value+previous {
+		return 0, false
+	}
+	if previous < 0 && current > maxInt64Value+previous {
+		return 0, false
+	}
+	return current - previous, true
 }

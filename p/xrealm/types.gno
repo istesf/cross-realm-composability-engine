@@ -28,11 +28,18 @@ func (mode Mode) String() string {
 	case ModeWrite:
 		return "write"
 	default:
-		panic("xrealm: unknown mode")
+		return "invalid"
 	}
 }
 
+func (mode Mode) Valid() bool {
+	return mode == ModeRead || mode == ModeWrite
+}
+
 func (mode Mode) Covers(required Mode) bool {
+	if !mode.Valid() || !required.Valid() {
+		return false
+	}
 	if required == ModeRead {
 		return true
 	}
@@ -51,6 +58,10 @@ func (version Version) String() string {
 
 func (version Version) IsZero() bool {
 	return version.Major == 0 && version.Minor == 0 && version.Patch == 0
+}
+
+func (version Version) Valid() bool {
+	return version.Major >= 0 && version.Minor >= 0 && version.Patch >= 0
 }
 
 func (version Version) Compare(other Version) int {
@@ -73,7 +84,10 @@ func (version Version) Satisfies(minimum Version) bool {
 	if version.Major != minimum.Major {
 		return false
 	}
-	return version.Minor >= minimum.Minor
+	if version.Minor != minimum.Minor {
+		return version.Minor > minimum.Minor
+	}
+	return version.Patch >= minimum.Patch
 }
 
 type Capability struct {
@@ -118,6 +132,8 @@ type Step struct {
 	Failure    FailureCode
 	Before     Hash
 	After      Hash
+	Expected   []Delta
+	Verified   bool
 }
 
 type Receipt struct {

@@ -14,21 +14,75 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          go-version: "1.21"
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: cmd/xrealm-lint/go.mod
           cache: false
 
       - name: Install gno v1.9.0
+        env:
+          GNO_VERSION: "1.9.0"
+          GNO_REF: 285738b0ea0c6e39f8f6b4d3c756456680a2c5cd
+          GNO_SHA256: 2831aae2dfb147ea5b11d444f216cbc460b2c9fdabac8a53a8663eadb5aea10c
+          GNOROOT: ${{ runner.temp }}/gno
+          GNO_BIN: ${{ runner.temp }}/bin/gno
         run: |
-          git clone --depth 1 --branch v1.9.0 https://github.com/gnolang/gno.git "$RUNNER_TEMP/gno"
-          echo "GNOROOT=$RUNNER_TEMP/gno" >> "$GITHUB_ENV"
-          export GNOROOT="$RUNNER_TEMP/gno"
-          curl -fsSL -o /usr/local/bin/gno https://github.com/gnolang/gno/releases/download/v1.9.0/gno_linux_amd64
-          chmod +x /usr/local/bin/gno
-          gno version
+          set -euo pipefail
+          mkdir -p "$(dirname "${GNO_BIN}")"
+          git init "${GNOROOT}"
+          git -C "${GNOROOT}" remote add origin https://github.com/gnolang/gno.git
+          git -C "${GNOROOT}" fetch --depth 1 origin "${GNO_REF}"
+          git -C "${GNOROOT}" checkout --detach FETCH_HEAD
+          curl -fsSL -o "${GNO_BIN}" "https://github.com/gnolang/gno/releases/download/v${GNO_VERSION}/gno_linux_amd64"
+          printf '%s  %s\n' "${GNO_SHA256}" "${GNO_BIN}" | sha256sum -c -
+          chmod +x "${GNO_BIN}"
+          "${GNO_BIN}" version
+          [[ "$("${GNO_BIN}" version)" == *"${GNO_VERSION}"* ]]
+          echo "${GNO_BIN%/*}" >> "$GITHUB_PATH"
+          echo "GNOROOT=${GNOROOT}" >> "$GITHUB_ENV"
+          echo "gno_linux_amd64 v${GNO_VERSION} sha256 ${GNO_SHA256} (source ${GNO_REF})" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run scripts/check.sh
         run: bash scripts/check.sh
+
+  check-windows:
+    name: check.ps1 (Windows parity)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: cmd/xrealm-lint/go.mod
+          cache: false
+
+      - name: Install gno v1.9.0
+        shell: bash
+        env:
+          GNO_VERSION: "1.9.0"
+          GNO_REF: 285738b0ea0c6e39f8f6b4d3c756456680a2c5cd
+          GNOROOT: ${{ runner.temp }}/gno
+          GNO_BIN: ${{ runner.temp }}/bin/gno.exe
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "${GNO_BIN}")"
+          git init "${GNOROOT}"
+          git -C "${GNOROOT}" remote add origin https://github.com/gnolang/gno.git
+          git -C "${GNOROOT}" fetch --depth 1 origin "${GNO_REF}"
+          git -C "${GNOROOT}" checkout --detach FETCH_HEAD
+          (cd "${GNOROOT}/gno.land" && go build -o "${GNO_BIN}" ./cmd/gno)
+          "${GNO_BIN}" version
+          echo "${GNO_BIN%/*}" >> "$GITHUB_PATH"
+          echo "GNOROOT=${GNOROOT}" >> "$GITHUB_ENV"
+          echo "gno v${GNO_VERSION} built from source ${GNO_REF} (windows-latest)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run scripts/check.ps1
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/check.ps1

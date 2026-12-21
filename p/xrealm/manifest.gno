@@ -2,6 +2,10 @@ package xrealm
 
 import "strings"
 
+const maxProvidedCapabilities = 64
+
+const maxRequiredCapabilities = 64
+
 func (manifest Manifest) Validate() Outcome {
 	if !validRealmPath(manifest.Realm) {
 		return Failed(ErrManifestInvalid, string(manifest.Realm), "realm path must be a gno.land/r/ path")
@@ -12,6 +16,12 @@ func (manifest Manifest) Validate() Outcome {
 	if manifest.Version.Major < 0 || manifest.Version.Minor < 0 || manifest.Version.Patch < 0 {
 		return Failed(ErrManifestInvalid, string(manifest.Realm), "version components must not be negative")
 	}
+	if len(manifest.Provides) > maxProvidedCapabilities {
+		return Failed(ErrManifestInvalid, string(manifest.Realm), "provided capability limit reached")
+	}
+	if len(manifest.Requires) > maxRequiredCapabilities {
+		return Failed(ErrManifestInvalid, string(manifest.Realm), "required capability limit reached")
+	}
 	if outcome := validateCapabilities(manifest.Provides); !outcome.IsOK() {
 		return outcome
 	}
@@ -19,16 +29,27 @@ func (manifest Manifest) Validate() Outcome {
 }
 
 func (manifest Manifest) Seal() Manifest {
-	manifest.Hash = manifest.CanonicalHash()
+	requireValidManifest(manifest)
+	manifest.Hash = hashText(manifest.canonical())
 	return manifest
 }
 
 func (manifest Manifest) IsSealed() bool {
-	return manifest.Hash != "" && manifest.Hash == manifest.CanonicalHash()
+	if !manifest.Validate().IsOK() {
+		return false
+	}
+	return manifest.Hash != "" && manifest.Hash == hashText(manifest.canonical())
 }
 
 func (manifest Manifest) CanonicalHash() Hash {
+	requireValidManifest(manifest)
 	return hashText(manifest.canonical())
+}
+
+func requireValidManifest(manifest Manifest) {
+	if outcome := manifest.Validate(); !outcome.IsOK() {
+		panic(outcome.Failure)
+	}
 }
 
 func (manifest Manifest) Clone() Manifest {
@@ -40,6 +61,7 @@ func (manifest Manifest) Clone() Manifest {
 
 func (manifest Manifest) canonical() string {
 	builder := []string{
+		"xrealm.manifest.v1",
 		encodeField(string(manifest.Realm)),
 		manifest.Version.String(),
 	}
@@ -57,7 +79,7 @@ func validRealmPath(path RealmPath) bool {
 	if !strings.HasPrefix(value, "gno.land/r/") {
 		return false
 	}
-	if strings.Contains(value, ":") || strings.Contains(value, "#") || strings.Contains(value, "..") {
+	if strings.Contains(value, ":") || strings.Contains(value, "#") {
 		return false
 	}
 	if len(value) > 160 {
@@ -75,7 +97,20 @@ func validRealmPath(path RealmPath) bool {
 		}
 		return false
 	}
-	return len(strings.TrimPrefix(value, "gno.land/r/")) > 0
+	return validPathSegments(strings.TrimPrefix(value, "gno.land/r/"))
+}
+
+func validPathSegments(suffix string) bool {
+	if suffix == "" {
+		return false
+	}
+	segments := strings.Split(suffix, "/")
+	for _, segment := range segments {
+		if segment == "" || segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 func validCapabilityName(name CapabilityID) bool {
@@ -135,6 +170,9 @@ func validateRequirements(requirements []Requirement) Outcome {
 		}
 		if requirement.MinVersion.IsZero() {
 			return Failed(ErrManifestInvalid, string(requirement.Name), "minimum version must not be zero")
+		}
+		if requirement.MinVersion.Major < 0 || requirement.MinVersion.Minor < 0 || requirement.MinVersion.Patch < 0 {
+			return Failed(ErrManifestInvalid, string(requirement.Name), "minimum version components must not be negative")
 		}
 		seen = append(seen, requirement.Name)
 	}

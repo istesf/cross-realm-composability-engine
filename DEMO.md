@@ -59,27 +59,27 @@ over 50 lines, on a realm without `Manifest()`, and on code/manifest drift in `c
 
 ## 4. On-chain walkthrough
 
-Registry page: `https://latest.testnets.gno.land/r/<ns>/registry/v2`
+Registry page: `https://latest.testnets.gno.land/r/<ns>/registry/v3`
 
 - Providers table: `echo` 1.0.0, `echov2` 1.2.0, `vault` 1.0.0 with capabilities and modes.
 - Compositions table: successful receipts plus two rejected receipts with their failure codes.
 
-Composer page: `https://latest.testnets.gno.land/r/<ns>/demo/v2`
+Composer page: `https://latest.testnets.gno.land/r/<ns>/demo/v3`
 
-Receipt page: `https://latest.testnets.gno.land/r/<ns>/registry/v2:<prefix>`
+Receipt page: `https://latest.testnets.gno.land/r/<ns>/registry/v3:<prefix>`
 
 Manual calls:
 
 ```sh
-gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func Compose -args 500 \
+gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v3 -func Compose -args 500 \
   -gas-fee 80000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 -broadcast hk
 
-gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func ComposeIncompatible -args 1 \
+gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v3 -func ComposeIncompatible -args 1 \
   -gas-fee 80000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 -broadcast hk
 
-gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func ComposeMissingCapability -args 1 \
+gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v3 -func ComposeMissingCapability -args 1 \
   -gas-fee 80000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 -broadcast hk
 ```
@@ -87,7 +87,7 @@ gnokey maketx call -pkgpath gno.land/r/<ns>/demo/v2 -func ComposeMissingCapabili
 Read back without gas:
 
 ```sh
-gnokey query vm/qrender -data "gno.land/r/<ns>/registry/v2:" \
+gnokey query vm/qrender -data "gno.land/r/<ns>/registry/v3:" \
   -remote https://rpc.onyx.testnets.gno.land:443
 ```
 
@@ -108,8 +108,8 @@ Prepare before recording:
 
 - Close every window that shows internal files (`PLAN.md`, `WORKLOG.md`, `SUBMISSION.md`,
   `AUDIT-FIXES.md`, the audit PDF, the methodology file). Only the repo, terminal and browser.
-- Browser tabs, in this order: registry v2, passed receipt, failed receipt (version), failed receipt
-  (capability), composer v2.
+- Browser tabs, in this order: registry v3, passed receipt, failed receipt (version), failed receipt
+  (capability), composer v3.
 - Terminal at the repo root, font 16+, `gno` in `PATH` (`C:\Users\r\bin` on Windows).
 - 1080p, 30 fps, no notifications; speak over the actions, do not type long URLs live.
 
@@ -146,8 +146,12 @@ The receipt ID is the hash of the full record.
 Optional live call (if comfortable on camera):
 
 ```sh
-bash scripts/call.sh demo/v2 Compose -args 500
+bash scripts/call.sh gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v3 Compose -args 500
 ```
+
+Pipe the key password on stdin; `call.sh` checks the package against `contracts.json`, verifies
+the signer, and waits for the transaction outcome before returning. Only `-args "..."` is
+accepted as an extra argument.
 
 ### Scene 5 — rejections (2:25–3:00)
 
@@ -173,7 +177,8 @@ the same call fails with `postcondition-failed: expected 1 changes, got 0`.
 ./scripts/check.sh
 ```
 
-(or `xrealm-lint.exe .` on Windows). Say: four filetests, unit tests and the linter are green; the
-linter blocks code/manifest drift, comments, oversized functions and BOM regressions. Close: four gaps
-closed — discovery, safe call, boundary errors, proof — deployed on `onyx-1` under `/v2`.
+(or `./scripts/check.ps1` on Windows). Say: ten filetests, unit tests, every realm package and the
+linter are green; the linter blocks code/manifest drift, comments, oversized functions and BOM
+regressions. Close: four gaps closed — discovery, safe call, boundary errors, proof — deployed on
+`onyx-1` under `/v3`.
 

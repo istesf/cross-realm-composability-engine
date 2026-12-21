@@ -1,26 +1,29 @@
 [
   {
-    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v2",
-    "crossing": ["AppendReceipt", "Deprecate", "Register", "Resolve"]
+    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/registry/v3",
+    "crossing": ["AppendReceipt", "Deprecate", "Register", "Resolve"],
+    "read": ["Counts"]
   },
+
   {
-    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echo/v2",
+    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echo/v3",
     "crossing": ["Bump", "Count", "Publish", "Snapshot"]
   },
   {
-    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v2",
+    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/echov2/v3",
     "crossing": ["Bump", "Count", "Publish", "Snapshot"]
   },
   {
-    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v2",
+    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/vault/v3",
     "crossing": ["Balance", "Deposit", "Publish", "Snapshot"]
   },
   {
-    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v2",
-    "crossing": ["Balance", "Deposit", "Publish", "Snapshot"]
+    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/liar/v3",
+    "crossing": ["Balance", "Deposit", "Publish", "Reveal", "Snapshot"]
   },
   {
-    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v2",
-    "crossing": ["Compose", "ComposeIncompatible", "ComposeMissingCapability", "ComposeWithLiar"]
+    "module": "gno.land/r/g1gch4p3elkr3e64mpnl3g5n8vuwn6kxm5gsql9w/demo/v3",
+    "crossing": ["Compose", "ComposeIncompatible", "ComposeMissingCapability", "ComposeWithLiar"],
+    "read": ["ConsumerManifest", "LastPassedReceipt", "LastReceipt", "LastRejectedReceipt"]
   }
 ]
