@@ -5,7 +5,7 @@ Set-Location $root
 
 function Invoke-Gate {
 	param([string]$Command, [string[]]$Arguments)
-	$resolved = Get-Command -CommandType Application -Name $Command -ErrorAction SilentlyContinue
+	$resolved = @(Get-Command -CommandType Application -Name $Command -ErrorAction SilentlyContinue) | Select-Object -First 1
 	if (-not $resolved) {
 		throw "required executable not found on PATH: $Command"
 	}
