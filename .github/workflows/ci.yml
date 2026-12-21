@@ -77,7 +77,7 @@ jobs:
           git -C "${GNOROOT}" remote add origin https://github.com/gnolang/gno.git
           git -C "${GNOROOT}" fetch --depth 1 origin "${GNO_REF}"
           git -C "${GNOROOT}" checkout --detach FETCH_HEAD
-          (cd "${GNOROOT}/gno.land" && go build -o "${GNO_BIN}" ./cmd/gno)
+          (cd "${GNOROOT}" && go build -o "${GNO_BIN}" ./gnovm/cmd/gno)
           "${GNO_BIN}" version
           echo "${GNO_BIN%/*}" >> "$GITHUB_PATH"
           echo "GNOROOT=${GNOROOT}" >> "$GITHUB_ENV"
